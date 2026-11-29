@@ -4,7 +4,12 @@ export const registerUser = async (req, res, next) => {
   const { name, email, password } = req.body;
 
   try {
-    const user = await auth.register({ name, email, password });
+    const user = await auth.register({
+      name,
+      email,
+      password,
+      confirmPassword,
+    });
 
     if (req.get("HX-Request")) {
       return res
@@ -15,12 +20,10 @@ export const registerUser = async (req, res, next) => {
     res.status(201).json(user);
   } catch (err) {
     if (req.get("HX-Request") && err.status && err.status < 500) {
-      return res
-        .status(err.status)
-        .render("partials/register-message", {
-          user: null,
-          error: err.message,
-        });
+      return res.status(err.status).render("partials/register-message", {
+        user: null,
+        error: err.message,
+      });
     }
     return next(err);
   }
@@ -54,4 +57,15 @@ export const loginUser = async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
+};
+
+export const logoutUser = (req, res, next) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return next(err);
+    }
+
+    res.clearCookie("connect.sid", { path: "/" });
+    return res.redirect("/login");
+  });
 };

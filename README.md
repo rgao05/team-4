@@ -65,6 +65,7 @@
     - `dc-up mongo`
     - `npm install`
     - `node server.js`
+  - run in terminal: node -e "console.log(require('crypto').randomBytes(32).toString('base64')) to generate a cryptographically secure string and store that in SESSION_SECRET
   - visit http://localhost:3000 to confirm the homepage
   - click the "Register" button to open the user registration page
   - input "test@test.com" for the email with the password "123pass" to see if registration works, expect "Registration successful!" with an account ID.
@@ -76,6 +77,9 @@
   - input "test@test.com" for the email and "123pass" for the password to test for a valid log in, should redirect to the account page
   - you have now registered an account and logged in successfully
   - stop the server (Ctrl+C), start it again with `node server.js`, and log in with "test@test.com" / "123pass" again, it should still work
+  - click the log out button and confirm you reach /login.
+  - enter /account directly in the address bar. Confirm it redirects to /login. This means the session has been destroyed.
+  - log in again to confirm authentication still works.
   - go back to the account page
   - attempt to enter a new name for the account, expect it to work and save to the name field
   - in the browser DevTools, go under the form that says `action="/account/..."` and change the user ID to something else. Then attempt to change the name again. This time it should reject with "Account not found"
@@ -230,6 +234,17 @@ verify:
 - Added role="alert" to the error message and updated the error styling to use the message error class.
 - Added tabindex="-1" to the result message and an HTMX event listener to move focus to the message after a submission.
 
+- Jackson changes
+- Added password confirmation during registration
+- Added server-side validation for mismatched passwords
+- added a public GET/health endpoint
+- updated system diagram
+
+  test:
+
+- Confirmed mismatched passwords are rejected with npm test run
+- Confirmed GET/health returns `{"status":"ok"}`
+
 ## Accessibility Audit
 
 - I tested the accessibility for Home, Login, Register and Account page. I first checked the keyboard only navigation. All buttons, links and input fields can be accessed with Tab, Enter also works well.
@@ -260,3 +275,6 @@ verify:
 
 - Artemisia
 - I decided to add a consistent focus visible outline to interactive elements through src/input.css. A possible alternative would be adding individual Tailwind focus classes to each button, link, and input field. However, the shared CSS rule is easier to maintain because our application has multiple pages using the same styles. The alternative would require editing each page separately and could lead to inconsistent focus indicators if some elements were missed.
+
+- Jackson
+- I made the decision to give the health check its own route file with health.js. I believe that that was the intended idea for the assignment which was a major factor as to why I decided that, but I also made that decision because it just made sense to keep it out of auth or account. I could have added it to either of those routes since it still would have worked but practically it did not make sense to add a health check within the authentication or accounts files in routes.
