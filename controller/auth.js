@@ -1,7 +1,7 @@
 import * as auth from "../service/auth.js";
 
 export const registerUser = async (req, res, next) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, confirmPassword } = req.body;
 
   try {
     const user = await auth.register({

@@ -95,8 +95,13 @@ Browser
 v
 server.js
 |-- static --> public/style.css
+|-- express-session
+|   |--session cookie / req.session.userId
 |-- GET / --> redirect to /home
 |-- GET /home --> views/home.ejs
+|
+|-- routes/health.js
+    |--GET /health --> JSON {status: "ok"} (public)
 |
 |-- routes/auth.js
 |   |-- GET /login --> views/login.ejs
@@ -107,11 +112,14 @@ server.js
 |       v
 |   controller/auth.js
 |   (loginUser, registerUser)
-|       |-- registerUser
+|       |--loginUser
+            |--regenerates session and saves userId
+        |-- registerUser
 |       |   --> views/partials/register-message.ejs
 |       v
 |   service/auth.js <--> bcrypt
-|   (login, register)
+        |--login --> verifies password
+        |--register --> validates password confirmation and hashes password
 |       |
 |       v
 |   repository/user.js
@@ -119,15 +127,18 @@ server.js
 |-- routes/account.js
     |-- GET /account --> showAccount
     |-- POST /account/:id/name --> updateAccName
+    |-- PATCH /account/:id/admin --> makeAdmin
         |
         v
     controller/account.js
     (showAccount, updateAccName)
+    |--makeAdmin
         |
         v
     service/account.js
     |-- getAccount --> user.findById
     |-- updateName --> user.updateById
+    |-- makeAdmin --> user.updateById (role.admin=true)
         |
         v
     repository/user.js
@@ -138,13 +149,13 @@ repository/user.js
 |
 v
 Mongoose User model
-(email: String, passwordHash: String required, role: {member: String, admin: String})
+(email: String, passwordHash: String required, passwordHash: String required, role: {member: String, admin: String})
 |
 v
 MongoDB "users" collection
 
 __tests__/auth.test.js (Jest)
-|-- tests --> service/auth.js
+|-- tests --> service/auth.js and service/account.js
 |-- mocks --> repository/user.js
 |-- mocks --> bcrypt
 
@@ -240,8 +251,7 @@ verify:
 - added a public GET/health endpoint
 - updated system diagram
 
-  test:
-
+test:
 - Confirmed mismatched passwords are rejected with npm test run
 - Confirmed GET/health returns `{"status":"ok"}`
 
