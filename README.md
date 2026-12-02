@@ -252,6 +252,7 @@ verify:
 - updated system diagram
 
 test:
+
 - Confirmed mismatched passwords are rejected with npm test run
 - Confirmed GET/health returns `{"status":"ok"}`
 
@@ -281,7 +282,7 @@ test:
   necessary.
 
 - Dylan
-  - I chose to make changing a user's name on the account page reject with a 404 instead of a 403 when using an account that does not actually exist. Previously this was the method used to test the behavior and we rejected with a 403 which is an easy to use and straightforward alternative to test if the inputs on the website actually reach the service layer checks, but now with the proper role management and authorization checks implemented I went with this to distinguish between rejecting a nonexistent account (404) and rejecting an existing account without permission (403). This is not a 401 because a session must have been created and the user must be authenticated to reach the account page. When they try to update the name using an invalid id the client requests and does not receive the resource from the server and so it rejects with 404.
+  - I chose to make changing a user's name on the account page reject with a 404 instead of a 403 when using an account that does not actually exist. Previously this was the method used to test the behavior and we rejected with a 403 which is an easy to use and straightforward alternative to test if the inputs on the website actually reach the service layer checks, but now with the proper role management and authorization checks implemented I went with this to distinguish between rejecting a nonexistent account (404) and rejecting an existing account without permission (403). If I chose the 403 instead, it would have simplified the response handling by using a single status code for all rejected authorization requests, but would have lacked the differentiation regarding this particular nuance. Additionally, this is not a 401 because a session must have been created and the user must be authenticated to reach the account page. When they try to update the name using an invalid id the client requests and does not receive the resource from the server and so it rejects with 404.
 
 - Artemisia
 - I decided to add a consistent focus visible outline to interactive elements through src/input.css. A possible alternative would be adding individual Tailwind focus classes to each button, link, and input field. However, the shared CSS rule is easier to maintain because our application has multiple pages using the same styles. The alternative would require editing each page separately and could lead to inconsistent focus indicators if some elements were missed.
