@@ -31,7 +31,10 @@ export const updateAccName = async (req, res, next) => {
 
 export const makeAdmin = async (req, res, next) => {
   try {
-    const { passwordHash, ...user } = await makeAdminService(req.params.id);
+    const { passwordHash, ...user } = await makeAdminService(
+      req.params.id,
+      req.session.userId,
+    );
     res.status(200).json(user);
   } catch (err) {
     if (err.status && err.status < 500) {

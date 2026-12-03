@@ -251,13 +251,14 @@ verify:
 
 ## Sprint-4
 
-- How to make an admin account
-  - follow the steps for making a user
-  - go to admin page
-  - enter admin password
-  - click submit
-  - will change account to have admin capabilities as well as maintain member
-    capabilities
+- ## How to make an admin account
+  - make an initial admin through mongo db, only and admin can make a non admin an admin
+  - npm start
+  - log in as an admin
+  - curl -c cookies.txt -X POST localhost:3000/login \
+    -H "Content-Type: application/json" \
+    -d '{"email":"<admin-email>","password":"<password>"}'
+  - curl -b cookies.txt -X PATCH localhost:3000/account/<target-user-id>/admin
 
 - Ray's changes
 - Added role field to the User model, this field is an Object that contains
@@ -307,7 +308,15 @@ test:
   broader selection of types of users, and allow for different capabilities a
   user can do based on their separate roles. I chose to keep it simple to just
   two roles. I felt that with the scope of our project, only 2 roles was
-  necessary.
+  necessary. These 2 roles are necessary for the game because we want to have
+  two separate abilities for the roles, with a user being a member, we want
+  them to be able to access all the features that the game has, and be able to
+  use the normal flow of the game. We need an admin role for the game because we
+  want an admin to be able to access admin pages that are hidden from a regular
+  member, and they will be able to do back end tasks such us updating a regular
+  members account. Having more roles would have cost more variation between who
+  can access what in the app, and for the scope of the project would be too much
+  code to manage and maintain for the engineers.
 
 - Dylan
   - I chose to make changing a user's name on the account page reject with a 404 instead of a 403 when using an account that does not actually exist. Previously this was the method used to test the behavior and we rejected with a 403 which is an easy to use and straightforward alternative to test if the inputs on the website actually reach the service layer checks, but now with the proper role management and authorization checks implemented I went with this to distinguish between rejecting a nonexistent account (404) and rejecting an existing account without permission (403). If I chose the 403 instead, it would have simplified the response handling by using a single status code for all rejected authorization requests, but would have lacked the differentiation regarding this particular nuance. Additionally, this is not a 401 because a session must have been created and the user must be authenticated to reach the account page. When they try to update the name using an invalid id the client requests and does not receive the resource from the server and so it rejects with 404.
@@ -316,4 +325,4 @@ test:
 - I decided to add a consistent focus visible outline to interactive elements through src/input.css. A possible alternative would be adding individual Tailwind focus classes to each button, link, and input field. However, the shared CSS rule is easier to maintain because our application has multiple pages using the same styles. The alternative would require editing each page separately and could lead to inconsistent focus indicators if some elements were missed.
 
 - Jackson
-- I made the decision to give the health check its own route file with health.js. I made this decison partly because it felt as the intended location for this and partly because placing it in either of the other routes we want the health check to be independent from the authentication and accounts. By placing it in its own route, we reduce coupling and reduce the chances of it breaking if the other routes are altered in the future. 
+- I made the decision to give the health check its own route file with health.js. I made this decison partly because it felt as the intended location for this and partly because placing it in either of the other routes we want the health check to be independent from the authentication and accounts. By placing it in its own route, we reduce coupling and reduce the chances of it breaking if the other routes are altered in the future.
