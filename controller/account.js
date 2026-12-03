@@ -4,10 +4,6 @@ import {
   makeAdmin as makeAdminService,
 } from "../service/account.js";
 export const showAccount = async (req, res, next) => {
-  if (!req.session.userId) {
-    return res.redirect("/login");
-  }
-
   try {
     const account = await getAccount(req.session.userId);
     if (!account) {
@@ -24,10 +20,6 @@ export const showAccount = async (req, res, next) => {
 };
 
 export const updateAccName = async (req, res, next) => {
-  if (!req.session.userId) {
-    return res.redirect("/login");
-  }
-
   try {
     await updateName(req.params.id, req.session.userId, req.body.name);
 
@@ -39,7 +31,10 @@ export const updateAccName = async (req, res, next) => {
 
 export const makeAdmin = async (req, res, next) => {
   try {
-    const { passwordHash, ...user } = await makeAdminService(req.params.id);
+    const { passwordHash, ...user } = await makeAdminService(
+      req.params.id,
+      req.session.userId,
+    );
     res.status(200).json(user);
   } catch (err) {
     if (err.status && err.status < 500) {

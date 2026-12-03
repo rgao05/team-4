@@ -4,11 +4,12 @@ import {
   updateAccName,
   makeAdmin,
 } from "../controller/account.js";
+import { requireLogin } from "../middleware/requireLogin.js";
 
 const router = Router();
 
-router.get("/account", showAccount);
-router.post("/account/:id/name", updateAccName);
-router.patch("/account/:id/admin", makeAdmin);
+router.get("/account", requireLogin, showAccount);
+router.post("/account/:id/name", requireLogin, updateAccName);
+router.patch("/account/:id/admin", requireLogin, makeAdmin);
 
 export default router;

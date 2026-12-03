@@ -65,6 +65,7 @@
     - `dc-up mongo`
     - `npm install`
     - `node server.js`
+  - run in terminal: node -e "console.log(require('crypto').randomBytes(32).toString('base64')) to generate a cryptographically secure string and store that in SESSION_SECRET
   - visit http://localhost:3000 to confirm the homepage
   - click the "Register" button to open the user registration page
   - input "test@test.com" for the email with the password "123pass" to see if registration works, expect "Registration successful!" with an account ID.
@@ -76,6 +77,9 @@
   - input "test@test.com" for the email and "123pass" for the password to test for a valid log in, should redirect to the account page
   - you have now registered an account and logged in successfully
   - stop the server (Ctrl+C), start it again with `node server.js`, and log in with "test@test.com" / "123pass" again, it should still work
+  - click the log out button and confirm you reach /login.
+  - enter /account directly in the address bar. Confirm it redirects to /login. This means the session has been destroyed.
+  - log in again to confirm authentication still works.
   - go back to the account page
   - attempt to enter a new name for the account, expect it to work and save to the name field
   - in the browser DevTools, go under the form that says `action="/account/..."` and change the user ID to something else. Then attempt to change the name again. This time it should reject with "Account not found"
@@ -87,65 +91,93 @@
 ```
 
 Browser
+|-- session cookie
 |
 v
 server.js
-|-- static --> public/style.css
-|-- express-session
-|   |--session cookie / req.session.userId
+|-- db.js
+    |-- connectToMongoDB --> Mongoose / MongoDB
+|
+|-- middleware
+    |-- express.json()
+    |-- express.urlencoded()
+    |-- express.static --> public/style.css
+    |-- express-session
+|
 |-- GET / --> redirect to /home
 |-- GET /home --> views/home.ejs
 |
 |-- routes/health.js
-    |--GET /health --> JSON {status: "ok"} (public)
+    |-- GET /health --> JSON {status: "ok"} (public)
 |
 |-- routes/auth.js
 |   |-- GET /login --> views/login.ejs
 |   |-- GET /register --> views/register.ejs
 |   |-- POST /login
 |   |-- POST /register
+    |-- POST /logout
+        |-- requireLogin --> logoutUser
 |       |
 |       v
 |   controller/auth.js
-|   (loginUser, registerUser)
-|       |--loginUser
-            |--regenerates session and saves userId
+|       |-- loginUser
+          |-- regenerates session and saves userId
         |-- registerUser
-|       |   --> views/partials/register-message.ejs
-|       v
+|         |-- views/partials/register-message.ejs
+        |-- logoutUser
+          |-- destroys session, clears cookie, redirects to /login
+|       |
+        v
 |   service/auth.js <--> bcrypt
-        |--login --> verifies password
-        |--register --> validates password confirmation and hashes password
+        |-- login --> verifies password
+        |-- register --> validates password confirmation and hashes password
 |       |
 |       v
 |   repository/user.js
 |
 |-- routes/account.js
-    |-- GET /account --> showAccount
-    |-- POST /account/:id/name --> updateAccName
-    |-- PATCH /account/:id/admin --> makeAdmin
+    |-- middleware/requireLogin.js
+    |-- GET /account
+      |-- requireLogin --> showAccount
+    |-- POST /account/:id/name
+      |-- requireLogin --> updateAccName
+    |-- PATCH /account/:id/admin
+      |-- requireLogin --> makeAdmin
         |
         v
     controller/account.js
-    (showAccount, updateAccName)
-    |--makeAdmin
+    |-- showAccount --> views/account.ejs
+    |-- updateAccName
+    |-- makeAdmin
         |
         v
     service/account.js
     |-- getAccount --> user.findById
-    |-- updateName --> user.updateById
-    |-- makeAdmin --> user.updateById (role.admin=true)
+    |-- updateName --> isOwnerOrAdmin (403 if unauthorized), user.updateById
+    |-- makeAdmin --> isAdmin (403 if unauthorized), user.updateById (role.admin=true)
+    |-- isOwnerOrAdmin
+        |-- check account ownership
+        |-- else calls isAdmin
+    |-- isAdmin
+        |-- checks role.admin === true
         |
         v
     repository/user.js
+|-- error-handling middleware
+  |-- err.status or 500
+  |-- HTMX request --> views/partials/register-message.ejs
+  |-- other requests --> JSON {error: message}
 
 repository/user.js
 (findUser, findById, getAll, create,
  updateById, removeById)
+express-session
+|-- session cookie
+|-- req.session.userId
 |
 v
 Mongoose User model
-(email: String, passwordHash: String required, passwordHash: String required, role: {member: String, admin: String})
+(email: String, name: String, passwordHash: String (required), role: {member: Boolean, admin: Boolean})
 |
 v
 MongoDB "users" collection
@@ -219,13 +251,14 @@ verify:
 
 ## Sprint-4
 
-- How to make an admin account
-  - follow the steps for making a user
-  - go to admin page
-  - enter admin password
-  - click submit
-  - will change account to have admin capabilities as well as maintain member
-    capabilities
+- ## How to make an admin account
+  - make an initial admin through mongo db, only and admin can make a non admin an admin
+  - npm start
+  - log in as an admin
+  - curl -c cookies.txt -X POST localhost:3000/login \
+    -H "Content-Type: application/json" \
+    -d '{"email":"<admin-email>","password":"<password>"}'
+  - curl -b cookies.txt -X PATCH localhost:3000/account/<target-user-id>/admin
 
 - Ray's changes
 - Added role field to the User model, this field is an Object that contains
@@ -246,9 +279,11 @@ verify:
 - Added server-side validation for mismatched passwords
 - added a public GET/health endpoint
 - updated system diagram
+
 test:
+
 - Confirmed mismatched passwords are rejected with npm test run
-- Confirmed GET/health returns `{"status":"ok"}`
+- Confirmed GET/health returns 200 with Content-Type: application/json and `{"status":"ok"}' with curl -i localhost:3000/health
 
 ## Accessibility Audit
 
@@ -273,13 +308,21 @@ test:
   broader selection of types of users, and allow for different capabilities a
   user can do based on their separate roles. I chose to keep it simple to just
   two roles. I felt that with the scope of our project, only 2 roles was
-  necessary.
+  necessary. These 2 roles are necessary for the game because we want to have
+  two separate abilities for the roles, with a user being a member, we want
+  them to be able to access all the features that the game has, and be able to
+  use the normal flow of the game. We need an admin role for the game because we
+  want an admin to be able to access admin pages that are hidden from a regular
+  member, and they will be able to do back end tasks such us updating a regular
+  members account. Having more roles would have cost more variation between who
+  can access what in the app, and for the scope of the project would be too much
+  code to manage and maintain for the engineers.
 
 - Dylan
-  - I chose to make changing a user's name on the account page reject with a 404 instead of a 403 when using an account that does not actually exist. Previously this was the method used to test the behavior and we rejected with a 403 which is an easy to use and straightforward alternative to test if the inputs on the website actually reach the service layer checks, but now with the proper role management and authorization checks implemented I went with this to distinguish between rejecting a nonexistent account (404) and rejecting an existing account without permission (403). This is not a 401 because a session must have been created and the user must be authenticated to reach the account page. When they try to update the name using an invalid id the client requests and does not receive the resource from the server and so it rejects with 404.
+  - I chose to make changing a user's name on the account page reject with a 404 instead of a 403 when using an account that does not actually exist. Previously this was the method used to test the behavior and we rejected with a 403 which is an easy to use and straightforward alternative to test if the inputs on the website actually reach the service layer checks, but now with the proper role management and authorization checks implemented I went with this to distinguish between rejecting a nonexistent account (404) and rejecting an existing account without permission (403). If I chose the 403 instead, it would have simplified the response handling by using a single status code for all rejected authorization requests, but would have lacked the differentiation regarding this particular nuance. Additionally, this is not a 401 because a session must have been created and the user must be authenticated to reach the account page. When they try to update the name using an invalid id the client requests and does not receive the resource from the server and so it rejects with 404.
 
 - Artemisia
 - I decided to add a consistent focus visible outline to interactive elements through src/input.css. A possible alternative would be adding individual Tailwind focus classes to each button, link, and input field. However, the shared CSS rule is easier to maintain because our application has multiple pages using the same styles. The alternative would require editing each page separately and could lead to inconsistent focus indicators if some elements were missed.
 
 - Jackson
-- I made the decision to give the health check its own route file with health.js. I believe that that was the intended idea for the assignment which was a major factor as to why I decided that, but I also  made that decision because it just made sense to keep it out of auth or account. I could have added it to either of those routes since it still would have worked but practically it did not make sense to add a health check within the authentication or accounts files in routes. 
+- I made the decision to give the health check its own route file with health.js. I made this decison partly because it felt as the intended location for this and partly because placing it in either of the other routes we want the health check to be independent from the authentication and accounts. By placing it in its own route, we reduce coupling and reduce the chances of it breaking if the other routes are altered in the future.
