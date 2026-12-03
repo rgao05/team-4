@@ -91,65 +91,93 @@
 ```
 
 Browser
+|-- session cookie
 |
 v
 server.js
-|-- static --> public/style.css
-|-- express-session
-|   |--session cookie / req.session.userId
+|-- db.js
+    |-- connectToMongoDB --> Mongoose / MongoDB
+|
+|-- middleware
+    |-- express.json()
+    |-- express.urlencoded()
+    |-- express.static --> public/style.css
+    |-- express-session
+|
 |-- GET / --> redirect to /home
 |-- GET /home --> views/home.ejs
 |
 |-- routes/health.js
-    |--GET /health --> JSON {status: "ok"} (public)
+    |-- GET /health --> JSON {status: "ok"} (public)
 |
 |-- routes/auth.js
 |   |-- GET /login --> views/login.ejs
 |   |-- GET /register --> views/register.ejs
 |   |-- POST /login
 |   |-- POST /register
+    |-- POST /logout
+        |-- requireLogin --> logoutUser
 |       |
 |       v
 |   controller/auth.js
-|   (loginUser, registerUser)
-|       |--loginUser
-            |--regenerates session and saves userId
+|       |-- loginUser
+          |-- regenerates session and saves userId
         |-- registerUser
-|       |   --> views/partials/register-message.ejs
-|       v
+|         |-- views/partials/register-message.ejs
+        |-- logoutUser
+          |-- destroys session, clears cookie, redirects to /login
+|       |
+        v
 |   service/auth.js <--> bcrypt
-        |--login --> verifies password
-        |--register --> validates password confirmation and hashes password
+        |-- login --> verifies password
+        |-- register --> validates password confirmation and hashes password
 |       |
 |       v
 |   repository/user.js
 |
 |-- routes/account.js
-    |-- GET /account --> showAccount
-    |-- POST /account/:id/name --> updateAccName
-    |-- PATCH /account/:id/admin --> makeAdmin
+    |-- middleware/requireLogin.js
+    |-- GET /account
+      |-- requireLogin --> showAccount
+    |-- POST /account/:id/name
+      |-- requireLogin --> updateAccName
+    |-- PATCH /account/:id/admin
+      |-- requireLogin --> makeAdmin
         |
         v
     controller/account.js
-    (showAccount, updateAccName)
-    |--makeAdmin
+    |-- showAccount --> views/account.ejs
+    |-- updateAccName
+    |-- makeAdmin
         |
         v
     service/account.js
     |-- getAccount --> user.findById
-    |-- updateName --> user.updateById
-    |-- makeAdmin --> user.updateById (role.admin=true)
+    |-- updateName --> isOwnerOrAdmin (403 if unauthorized), user.updateById
+    |-- makeAdmin --> isAdmin (403 if unauthorized), user.updateById (role.admin=true)
+    |-- isOwnerOrAdmin
+        |-- check account ownership
+        |-- else calls isAdmin
+    |-- isAdmin
+        |-- checks role.admin === true
         |
         v
     repository/user.js
+|-- error-handling middleware
+  |-- err.status or 500
+  |-- HTMX request --> views/partials/register-message.ejs
+  |-- other requests --> JSON {error: message}
 
 repository/user.js
 (findUser, findById, getAll, create,
  updateById, removeById)
+express-session
+|-- session cookie
+|-- req.session.userId
 |
 v
 Mongoose User model
-(email: String, passwordHash: String required, passwordHash: String required, role: {member: String, admin: String})
+(email: String, name: String, passwordHash: String (required), role: {member: Boolean, admin: Boolean})
 |
 v
 MongoDB "users" collection
@@ -254,7 +282,7 @@ verify:
 test:
 
 - Confirmed mismatched passwords are rejected with npm test run
-- Confirmed GET/health returns `{"status":"ok"}`
+- Confirmed GET/health returns 200 with Content-Type: application/json and `{"status":"ok"}' with curl -i localhost:3000/health
 
 ## Accessibility Audit
 
@@ -288,4 +316,4 @@ test:
 - I decided to add a consistent focus visible outline to interactive elements through src/input.css. A possible alternative would be adding individual Tailwind focus classes to each button, link, and input field. However, the shared CSS rule is easier to maintain because our application has multiple pages using the same styles. The alternative would require editing each page separately and could lead to inconsistent focus indicators if some elements were missed.
 
 - Jackson
-- I made the decision to give the health check its own route file with health.js. I believe that that was the intended idea for the assignment which was a major factor as to why I decided that, but I also made that decision because it just made sense to keep it out of auth or account. I could have added it to either of those routes since it still would have worked but practically it did not make sense to add a health check within the authentication or accounts files in routes.
+- I made the decision to give the health check its own route file with health.js. I made this decison partly because it felt as the intended location for this and partly because placing it in either of the other routes we want the health check to be independent from the authentication and accounts. By placing it in its own route, we reduce coupling and reduce the chances of it breaking if the other routes are altered in the future. 
